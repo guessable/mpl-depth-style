@@ -38,7 +38,7 @@ def draw():
 
     with plt.rc_context():
         mpl_depth_style.plot_rc(grid=True)
-        fig = plt.figure(figsize=(10.8, 3.8), layout="constrained")
+        fig = plt.figure(figsize=(11.8, 3.8), layout="constrained")
         fig.get_layout_engine().set(wspace=.16)
         curves = fig.add_subplot(131)
         for i in range(7):
@@ -46,8 +46,9 @@ def draw():
         curves.set(xlabel="Time", ylabel="Amplitude", title="Seven-color cycle")
 
         contours = fig.add_subplot(132)
-        contours.contourf(x, y, z, levels=12)
+        filled = contours.contourf(x, y, z, levels=12)
         contours.set(xlabel="x", ylabel="y", aspect="equal", title="Filled contours")
+        fig.colorbar(filled, ax=contours, shrink=.75, pad=.05)
 
         ax = fig.add_subplot(133, projection="vtk3d")
         sample(ax, cmap="viridis")

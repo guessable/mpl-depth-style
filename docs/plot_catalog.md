@@ -15,4 +15,4 @@ Click a figure to open its API documentation. Each figure has its own runnable P
 
 | | |
 | :---: | :---: |
-| [![plot_rc. Seven lines, filled contours, and a 3D surface using plot_rc](gallery/reference/plot_rc.png)](scene.md#plot_rc)<br>[Documentation](scene.md#plot_rc) · [Source code](../examples/reference/plot_rc.py) | [![ax3D_setting. The same surface with Matplotlib defaults and with ax3D_setting applied](gallery/reference/ax3D_setting.png)](scene.md#ax3d_setting)<br>[Documentation](scene.md#ax3d_setting) · [Source code](../examples/reference/ax3D_setting.py) |
+| [![plot_rc. Seven lines, filled contours with a colorbar, and a 3D surface using plot_rc](gallery/reference/plot_rc.png)](scene.md#plot_rc)<br>[Documentation](scene.md#plot_rc) · [Source code](../examples/reference/plot_rc.py) | [![ax3D_setting. The same surface with Matplotlib defaults and with ax3D_setting applied](gallery/reference/ax3D_setting.png)](scene.md#ax3d_setting)<br>[Documentation](scene.md#ax3d_setting) · [Source code](../examples/reference/ax3D_setting.py) |

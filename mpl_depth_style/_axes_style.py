@@ -15,7 +15,7 @@ _SERIES_COLORS = ("#4477BB", "#CC4466", "#117788", "#775500", "#882288", "#22883
 
 
 def plot_rc(
-    grid=False, tick_direction="in", tick_right=False, tick_top=False,
+    grid=False, tick_direction="out", tick_right=False, tick_top=False,
     save_dpi=300, save_bbox="tight", save_pad_inches=.05, font_family="serif",
     font_serif=("Arial", "Helvetica", "DejaVu Sans"),
 ):
@@ -23,6 +23,8 @@ def plot_rc(
 
     Call before creating the figure. Axis labels and titles are 11 pt,
     tick labels are 10 pt, and legends are 9 pt. Titles use bold weight.
+    Two-dimensional axes and colorbars use Matplotlib's outward tick marks
+    by default.
     The 2D grid uses the my-mpl-style width of 0.5 pt and 20% opacity.
     Use a Matplotlib `rc_context` to limit the changes to one figure and
     `ax3D_setting` to style an individual 3D subplot.
@@ -31,8 +33,8 @@ def plot_rc(
     ----------
     grid : bool, default False
         Show the major grid on 2D axes.
-    tick_direction : {"in", "out"}, default "in"
-        Direction of the 2D tick marks.
+    tick_direction : {"in", "out"}, default "out"
+        Direction of tick marks on 2D axes and colorbars.
     tick_right, tick_top : bool, default False
         Add ticks and tick labels on the right Y or top X side.
     save_dpi : float, default 300
@@ -102,15 +104,6 @@ def plot_rc(
             f"grid.{which}.alpha": .2,
             f"grid.{which}.linewidth": .5,
             f"grid.{which}.linestyle": "-",
-        })
-    for axis in ("xtick", "ytick"):
-        mpl.rcParams.update({
-            f"{axis}.color": _AXIS_COLOR,
-            f"{axis}.labelcolor": _AXIS_COLOR,
-            f"{axis}.labelsize": _TICK_LABEL_SIZE,
-            f"{axis}.major.size": 3.5,
-            f"{axis}.minor.visible": False,
-            f"{axis}.minor.size": 1.75,
         })
 
 

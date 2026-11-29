@@ -188,7 +188,7 @@ def test_plot_rc_styles_2d_and_preserves_3d_grid_and_panes():
         line, = lines.plot([0, 1], [0, 1], label="Example")
         assert line.get_linewidth() == matplotlib.rcParamsDefault["lines.linewidth"]
         tick = lines.xaxis.get_major_ticks()[0]
-        assert tick.get_tickdir() == "in"
+        assert tick.get_tickdir() == matplotlib.rcParamsDefault["xtick.direction"]
         assert tick.label1.get_fontsize() == 10
         assert tick.label1.get_fontweight() == "normal"
         assert tick.tick1line.get_markeredgewidth() == matplotlib.rcParamsDefault["xtick.major.width"]
@@ -226,11 +226,11 @@ def test_plot_rc_styles_2d_and_preserves_3d_grid_and_panes():
         np.testing.assert_allclose(ax.xaxis.gridlines.get_colors(), [[.1294, .1294, .1294, .15]])
 
         m.plot_rc(grid=True, tick_top=True, tick_right=True,
-                  tick_direction="out", save_dpi=180, save_bbox="standard")
+                  tick_direction="in", save_dpi=180, save_bbox="standard")
         _, custom = plt.subplots()
         assert custom.xaxis.get_major_ticks()[0].tick2line.get_visible()
         assert custom.yaxis.get_major_ticks()[0].tick2line.get_visible()
-        assert custom.xaxis.get_major_ticks()[0].get_tickdir() == "out"
+        assert custom.xaxis.get_major_ticks()[0].get_tickdir() == "in"
         assert all(line.get_visible() for line in custom.get_xgridlines())
         assert all(matplotlib.colors.to_rgba(line.get_color(), line.get_alpha()) == grid_rgba
                    for line in custom.get_xgridlines())
@@ -254,6 +254,33 @@ def test_plot_rc_styles_2d_and_preserves_3d_grid_and_panes():
                    for line in defaults.get_xgridlines())
 
     assert matplotlib.rcParams["image.cmap"] == original_cmap
+
+
+@pytest.mark.parametrize("method", ["contour", "contourf"])
+def test_contours_and_colorbars_use_native_tick_marks(method):
+    def tick_marks():
+        fig, ax = plt.subplots()
+        contours = getattr(ax, method)(np.arange(9).reshape(3, 3), levels=4)
+        vertical = fig.colorbar(contours, ax=ax)
+        horizontal = fig.colorbar(contours, ax=ax, orientation="horizontal")
+        fig.canvas.draw()
+
+        styles = []
+        for axis in (ax.xaxis, ax.yaxis, vertical.ax.yaxis, horizontal.ax.xaxis):
+            tick = axis.get_major_ticks()[0]
+            visible = tuple(mark for mark in (tick.tick1line, tick.tick2line) if mark.get_visible())
+            assert visible
+            styles.append((tick.get_tickdir(), tick.get_pad(), tuple(
+                (mark.get_marker(), mark.get_markersize(), mark.get_markeredgewidth(), mark.get_color())
+                for mark in visible
+            )))
+        return styles
+
+    with plt.rc_context():
+        plt.rcdefaults()
+        expected = tick_marks()
+        m.plot_rc()
+        assert tick_marks() == expected
 
 
 @pytest.mark.parametrize("projection", ["rectilinear", "3d", "vtk3d"])

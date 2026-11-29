@@ -33,7 +33,7 @@ def sample(ax, **style):
 ### `plot_rc`
 
 ```text
-mpl_depth_style.plot_rc(grid=False, tick_direction="in", tick_right=False, tick_top=False,
+mpl_depth_style.plot_rc(grid=False, tick_direction="out", tick_right=False, tick_top=False,
                   save_dpi=300, save_bbox="tight", save_pad_inches=0.05,
                   font_family="serif",
                   font_serif=("Arial", "Helvetica", "DejaVu Sans"))
@@ -47,14 +47,14 @@ Apply a figure style before creating a figure. The preset uses the my-mpl-style 
 | Axis labels | 11 pt, normal weight |
 | Axes titles | 11 pt, bold |
 | Legend | 9 pt, upper right, white background, square frame |
-| 2D axes | Four dark gray spines with inward bottom and left ticks |
+| 2D axes | Four dark gray spines with outward bottom and left ticks |
 | 2D major grid | Matplotlib's standard gray, 0.5 pt as in my-mpl-style, 20% opacity |
 
 Matplotlib controls the widths of 2D spines and legend frames. Its standard defaults are 0.8 pt and 1 pt respectively.
 
 The seven series colors are `#4477BB`, `#CC4466`, `#117788`, `#775500`, `#882288`, `#228833`, and `#444444`, in that order. They come from Paul Tol's dark palette, which is designed to provide contrast on white. Matplotlib's `lines.linewidth` controls native data curves, and scalar plots use their active colormap. [Paul Tol's palette](https://sronpersonalpages.nl/~pault/)
 
-Call [`ax3D_setting`](#ax3d_setting) on a `3d` or `vtk3d` subplot for the orthographic camera, transparent panes with gray back outlines, and outward projected ticks. To use 9-point text on an individual colorbar, call `colorbar.ax.tick_params(labelsize=9)` after creating it.
+Tick marks on 2D plots, including contours, and on colorbars use Matplotlib's default direction, size, width, and color. Matplotlib places the colorbar tick marks on the appropriate side for its orientation. Call [`ax3D_setting`](#ax3d_setting) on a `3d` or `vtk3d` subplot for the orthographic camera, transparent panes with gray back outlines, and outward projected ticks.
 
 **Parameters**
 
@@ -62,9 +62,9 @@ Call [`ax3D_setting`](#ax3d_setting) on a `3d` or `vtk3d` subplot for the orthog
 
   Draw the major grid on 2D axes.
 
-- **`tick_direction`** (`"in"` or `"out"`, default `"in"`)
+- **`tick_direction`** (`"in"` or `"out"`, default `"out"`)
 
-  Direction of the 2D tick marks.
+  Direction of tick marks on 2D axes and colorbars.
 
 - **`tick_right`** (bool, default `False`)
 
@@ -103,7 +103,7 @@ Call [`ax3D_setting`](#ax3d_setting) on a `3d` or `vtk3d` subplot for the orthog
 ```python
 with plt.rc_context():
     mpl_depth_style.plot_rc(grid=True)
-    fig = plt.figure(figsize=(10.8, 3.8), layout="constrained")
+    fig = plt.figure(figsize=(11.8, 3.8), layout="constrained")
     fig.get_layout_engine().set(wspace=.16)
     curves = fig.add_subplot(131)
     for i in range(7):
@@ -111,8 +111,9 @@ with plt.rc_context():
     curves.set(xlabel="Time", ylabel="Amplitude", title="Seven-color cycle")
 
     contours = fig.add_subplot(132)
-    contours.contourf(x, y, z, levels=12)
+    filled = contours.contourf(x, y, z, levels=12)
     contours.set(xlabel="x", ylabel="y", aspect="equal", title="Filled contours")
+    fig.colorbar(filled, ax=contours, shrink=.75, pad=.05)
 
     ax = fig.add_subplot(133, projection="vtk3d")
     sample(ax, cmap="viridis")
@@ -120,7 +121,7 @@ with plt.rc_context():
     ax.set(xlabel="x", ylabel="y", zlabel="z", title="3D surface")
 ```
 
-<img src="gallery/reference/plot_rc.png" width="800" alt="Seven lines, filled contours, and a 3D surface using plot_rc">
+<img src="gallery/reference/plot_rc.png" width="800" alt="Seven lines, filled contours with a colorbar, and a 3D surface using plot_rc">
 
 [Source code](../examples/reference/plot_rc.py).
 
