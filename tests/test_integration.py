@@ -283,6 +283,42 @@ def test_contours_and_colorbars_use_native_tick_marks(method):
         assert tick_marks() == expected
 
 
+def test_plot_rc_bold_math_titles_preserve_the_math_font():
+    from matplotlib.mathtext import MathTextParser
+    from matplotlib.patheffects import Normal, Stroke
+
+    source = r"Panel 1, $\alpha_2^3 + \frac{1}{x} = 4$"
+    with plt.rc_context():
+        m.plot_rc()
+        fig = plt.figure()
+        ax = fig.add_subplot(121)
+        ax3d = fig.add_subplot(122, projection="vtk3d")
+        regular = ax.set_title(source, loc="right", fontweight="normal")
+        label = ax.set_xlabel(r"$\alpha_2$")
+        titles = [ax.set_title(source), ax3d.set_title(source, loc="left"), fig.suptitle(source)]
+
+    fig.canvas.draw()
+    parser = MathTextParser("path")
+    for title in titles:
+        assert title.get_text() == source
+        assert title.get_fontweight() == "bold"
+        assert title.get_math_fontfamily() == "cm"
+        assert title._preprocess_math(source) == (source, True)
+        assert isinstance(title.get_path_effects()[0], Stroke)
+        layout = parser.parse(source, prop=title.get_fontproperties())
+        assert {"cmmi10", "cmr10"} <= {glyph[0].family_name for glyph in layout.glyphs}
+
+    assert not regular.get_path_effects()
+    assert label.get_math_fontfamily() == "cm"
+
+    # Compare the same title on the path renderer with and without the stroke.
+    bold_pixels = np.asarray(fig.canvas.buffer_rgba())[..., :3].sum()
+    for title in titles:
+        title.set_path_effects([Normal()])
+    fig.canvas.draw()
+    assert bold_pixels < np.asarray(fig.canvas.buffer_rgba())[..., :3].sum()
+
+
 @pytest.mark.parametrize("projection", ["rectilinear", "3d", "vtk3d"])
 def test_plot_rc_uses_seven_series_colors(projection):
     widths = {"lines.linewidth": 2.25, "axes.linewidth": 1.2,

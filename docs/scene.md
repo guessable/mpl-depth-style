@@ -39,18 +39,21 @@ mpl_depth_style.plot_rc(grid=False, tick_direction="out", tick_right=False, tick
                   font_serif=("Arial", "Helvetica", "DejaVu Sans"))
 ```
 
-Apply a figure style before creating a figure. The preset uses the my-mpl-style font families, Computer Modern math, and export settings. [my-mpl-style](https://github.com/guessable/my-mpl-style#plot_rc)
+Apply a figure style before creating a figure. The preset uses the my-mpl-style font families, Computer Modern for math, and export settings. [my-mpl-style](https://github.com/guessable/my-mpl-style#plot_rc)
 
 | Element | Default |
 | --- | --- |
 | Tick labels | 10 pt, normal weight |
 | Axis labels | 11 pt, normal weight |
 | Axes titles | 11 pt, bold |
+| Figure titles | Bold |
 | Legend | 9 pt, upper right, white background, square frame |
 | 2D axes | Four dark gray spines with outward bottom and left ticks |
 | 2D major grid | Matplotlib's standard gray, 0.5 pt as in my-mpl-style, 20% opacity |
 
 Matplotlib controls the widths of 2D spines and legend frames. Its standard defaults are 0.8 pt and 1 pt respectively.
+
+In pyplot figures, bold axes titles and figure titles use a thin stroke on the original MathText outlines. For example, `ax.set_title(r"Case 2, $\alpha_1=0.5$")` uses Computer Modern math, including the italic Greek letter and the upright numbers. Title formulas follow the configured math font. Stroked titles export as vector paths in PDF and SVG.
 
 The seven series colors are `#4477BB`, `#CC4466`, `#117788`, `#775500`, `#882288`, `#228833`, and `#444444`, in that order. They come from Paul Tol's dark palette, which is designed to provide contrast on white. Matplotlib's `lines.linewidth` controls native data curves, and scalar plots use their active colormap. [Paul Tol's palette](https://sronpersonalpages.nl/~pault/)
 
@@ -118,7 +121,7 @@ with plt.rc_context():
     ax = fig.add_subplot(133, projection="vtk3d")
     sample(ax, cmap="viridis")
     mpl_depth_style.ax3D_setting(ax, xticks=[-1, 0, 1], yticks=[-1, 0, 1], zticks=[-.5, 0, .5])
-    ax.set(xlabel="x", ylabel="y", zlabel="z", title="3D surface")
+    ax.set(xlabel="x", ylabel="y", zlabel="z", title=r"3D surface $|z| \leq 0.55$")
 ```
 
 <img src="gallery/reference/plot_rc.png" width="800" alt="Seven lines, filled contours with a colorbar, and a 3D surface using plot_rc">

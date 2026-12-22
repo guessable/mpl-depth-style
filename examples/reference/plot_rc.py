@@ -53,7 +53,7 @@ def draw():
         ax = fig.add_subplot(133, projection="vtk3d")
         sample(ax, cmap="viridis")
         mpl_depth_style.ax3D_setting(ax, xticks=[-1, 0, 1], yticks=[-1, 0, 1], zticks=[-.5, 0, .5])
-        ax.set(xlabel="x", ylabel="y", zlabel="z", title="3D surface")
+        ax.set(xlabel="x", ylabel="y", zlabel="z", title=r"3D surface $|z| \leq 0.55$")
     return fig
 
 

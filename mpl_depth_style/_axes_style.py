@@ -1,6 +1,11 @@
 """Opt-in styles for Matplotlib figures and 3D axes."""
 
+from functools import partial
+
 import matplotlib as mpl
+from matplotlib.font_manager import weight_dict
+from matplotlib.patheffects import Stroke
+from matplotlib.text import Text
 from mpl_toolkits.mplot3d import Axes3D
 
 
@@ -9,9 +14,41 @@ _GRID_COLOR = mpl.colors.to_rgba(_AXIS_COLOR, .15)
 _AXIS_LINEWIDTH = .5
 _TICK_LABEL_SIZE = 10
 _AXIS_LABEL_SIZE = 11
+_TITLE_HOOK = f"{__name__}:_style_figure_titles"
 # Seven colors from Paul Tol's dark palette for use on a white background.
 # https://sronpersonalpages.nl/~pault/
 _SERIES_COLORS = ("#4477BB", "#CC4466", "#117788", "#775500", "#882288", "#228833", "#444444")
+
+
+class _BoldMathTitle(Text):
+    def get_path_effects(self):
+        effects = super().get_path_effects()
+        weight = self.get_fontweight()
+        if not effects and float(weight_dict.get(weight, weight)) >= 600:
+            if any(self._preprocess_math(line)[1] is True for line in self.get_text().splitlines()):
+                # Stroke the original glyph paths to preserve the chosen math font.
+                return [Stroke(linewidth=self.get_fontsize() * 0.025, joinstyle="round")]
+        return effects
+
+
+def _set_title(set_title, owner, *args, **kwargs):
+    title = set_title(owner, *args, **kwargs)
+    if type(title) is Text:
+        # Keep the existing artist, its position and the original title string.
+        title.__class__ = _BoldMathTitle
+    return title
+
+
+def _style_figure_titles(figure):
+    figure.suptitle = partial(_set_title, type(figure).suptitle, figure)
+
+    def style_current_axes(owner):
+        if owner.axes:
+            ax = owner.gca()
+            if getattr(ax.set_title, "func", None) is not _set_title:
+                ax.set_title = partial(_set_title, type(ax).set_title, ax)
+
+    figure.add_axobserver(style_current_axes)
 
 
 def plot_rc(
@@ -22,7 +59,9 @@ def plot_rc(
     """Apply figure defaults and a seven-color series cycle.
 
     Call before creating the figure. Axis labels and titles are 11 pt,
-    tick labels are 10 pt, and legends are 9 pt. Titles use bold weight.
+    tick labels are 10 pt, and legends are 9 pt. Figure and axes titles
+    use bold weight, including MathText in figures created with pyplot.
+    Title formulas retain their configured math font.
     Two-dimensional axes and colorbars use Matplotlib's outward tick marks
     by default.
     The 2D grid uses the my-mpl-style width of 0.5 pt and 20% opacity.
@@ -65,6 +104,7 @@ def plot_rc(
         "font.size": _TICK_LABEL_SIZE,
         "font.weight": "normal",
         "figure.facecolor": "white",
+        "figure.titleweight": "bold",
         "axes.facecolor": "white",
         "axes.edgecolor": _AXIS_COLOR,
         "axes.grid": bool(grid),
@@ -97,6 +137,8 @@ def plot_rc(
         "ytick.right": bool(tick_right),
         "ytick.labelright": bool(tick_right),
     })
+    if _TITLE_HOOK not in mpl.rcParams["figure.hooks"]:
+        mpl.rcParams["figure.hooks"] = [*mpl.rcParams["figure.hooks"], _TITLE_HOOK]
     # The 3D renderer reads the shared grid defaults. These keys style 2D grid lines.
     for which in ("major", "minor"):
         mpl.rcParams.update({
