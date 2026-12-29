@@ -10,14 +10,80 @@ from mpl_toolkits.mplot3d import Axes3D
 
 
 _AXIS_COLOR = "0.1294"
-_GRID_COLOR = mpl.colors.to_rgba(_AXIS_COLOR, .15)
 _AXIS_LINEWIDTH = .5
-_TICK_LABEL_SIZE = 10
-_AXIS_LABEL_SIZE = 11
-_TITLE_HOOK = f"{__name__}:_style_figure_titles"
+_LABEL_SCALE = 1.1
+_FIGURE_HOOK = f"{__name__}:_style_figure"
 # Seven colors from Paul Tol's dark palette for use on a white background.
 # https://sronpersonalpages.nl/~pault/
 _SERIES_COLORS = ("#4477BB", "#CC4466", "#117788", "#775500", "#882288", "#228833", "#444444")
+# Keep the light theme's RGB values at full precision for vector output.
+_CLASSIC_COLORS = (
+    (.066, .443, .745),
+    (.866, .329, .000),
+    (.929, .694, .125),
+    (.521, .086, .819),
+    (.231, .666, .196),
+    (.184, .745, .937),
+    (.819, .015, .545),
+)
+_CLASSIC_DEFAULTS = {
+    "figure.facecolor": "#f5f5f5",
+    "savefig.facecolor": "white",
+    "text.color": _AXIS_COLOR,
+    "axes.autolimit_mode": "round_numbers",
+    "axes.xmargin": 0.,
+    "axes.ymargin": 0.,
+    "figure.subplot.left": .13,
+    "figure.subplot.right": .905,
+    "figure.subplot.top": .925,
+    "lines.linewidth": .5,
+    "axes.linewidth": .5,
+    "legend.linewidth": .5,
+    "legend.handlelength": 30 / 9,
+    "xtick.major.width": .5,
+    "ytick.major.width": .5,
+    "xtick.minor.width": .5,
+    "ytick.minor.width": .5,
+    "xtick.color": _AXIS_COLOR,
+    "ytick.color": _AXIS_COLOR,
+    "grid.major.color": _AXIS_COLOR,
+    "grid.minor.color": _AXIS_COLOR,
+    "grid.minor.alpha": .25,
+    "grid.minor.linewidth": .5,
+    "grid.minor.linestyle": ":",
+}
+
+
+def _is_default_color(color, key):
+    # Color specifications can also be RGB arrays.
+    return isinstance(color, str) and color == mpl.rcParamsDefault[key]
+
+
+def _style_overrides(rc, classic):
+    # Only undo settings this preset changed, leaving later user edits intact.
+    previous = getattr(rc["axes.prop_cycle"], "_mpl_depth_restore", {})
+    overrides = {key: old for key, old in previous.items()
+                 if isinstance(rc[key], (float, str)) and rc[key] == _CLASSIC_DEFAULTS[key]}
+    cycle = mpl.cycler(color=_CLASSIC_COLORS if classic else _SERIES_COLORS)
+    if classic:
+        # rc_context restores the cycle along with its settings, even when nested.
+        restore = {}
+        for key, value in _CLASSIC_DEFAULTS.items():
+            current = overrides.get(key, rc[key])
+            default = mpl.rcParamsDefault["grid.color" if key == "grid.major.color" else key]
+            if current is None or (isinstance(current, (float, str)) and current == default):
+                restore[key] = current
+                overrides[key] = value
+        # With a custom canvas, keep savefig's normal background inheritance.
+        if "figure.facecolor" not in restore and "savefig.facecolor" in restore:
+            overrides["savefig.facecolor"] = restore.pop("savefig.facecolor")
+        cycle._mpl_depth_restore = restore
+    overrides["axes.prop_cycle"] = cycle
+    return overrides
+
+
+def _classic_active():
+    return hasattr(mpl.rcParams["axes.prop_cycle"], "_mpl_depth_restore")
 
 
 class _BoldMathTitle(Text):
@@ -39,7 +105,7 @@ def _set_title(set_title, owner, *args, **kwargs):
     return title
 
 
-def _style_figure_titles(figure):
+def _style_figure(figure):
     figure.suptitle = partial(_set_title, type(figure).suptitle, figure)
 
     def style_current_axes(owner):
@@ -47,35 +113,42 @@ def _style_figure_titles(figure):
             ax = owner.gca()
             if getattr(ax.set_title, "func", None) is not _set_title:
                 ax.set_title = partial(_set_title, type(ax).set_title, ax)
+                if ax.get_label() == "<colorbar>" and _classic_active():
+                    ax.tick_params(which="both", labelsize=.9 * mpl.rcParams["font.size"])
 
     figure.add_axobserver(style_current_axes)
 
 
 def plot_rc(
-    grid=False, tick_direction="out", tick_right=False, tick_top=False,
+    grid=False, tick_direction=None, tick_right=None, tick_top=None,
     save_dpi=300, save_bbox="tight", save_pad_inches=.05, font_family="serif",
-    font_serif=("Arial", "Helvetica", "DejaVu Sans"),
+    font_serif=("Arial", "Helvetica", "DejaVu Sans"), *, style="default",
 ):
     """Apply figure defaults and a seven-color series cycle.
 
-    Call before creating the figure. Axis labels and titles are 11 pt,
-    tick labels are 10 pt, and legends are 9 pt. Figure and axes titles
-    use bold weight, including MathText in figures created with pyplot.
+    Call before creating the figure. At Matplotlib's default 10 pt base
+    size, axis labels and axes titles are 11 pt and legends are 9 pt.
+    Changing ``font.size`` before the call scales these sizes together.
+    Figure and axes titles use bold weight, including MathText in figures
+    created with pyplot.
     Title formulas retain their configured math font.
-    Two-dimensional axes and colorbars use Matplotlib's outward tick marks
-    by default.
-    The 2D grid uses the my-mpl-style width of 0.5 pt and 20% opacity.
+    The default preset keeps native line widths and outward ticks.
+    The classic light preset uses thin strokes, inward ticks on all four
+    sides, and a light gray canvas that exports on white by default.
     Use a Matplotlib `rc_context` to limit the changes to one figure and
     `ax3D_setting` to style an individual 3D subplot.
 
     Parameters
     ----------
     grid : bool, default False
-        Show the major grid on 2D axes.
-    tick_direction : {"in", "out"}, default "out"
-        Direction of tick marks on 2D axes and colorbars.
-    tick_right, tick_top : bool, default False
-        Add ticks and tick labels on the right Y or top X side.
+        Show the 2D grid. Matplotlib selects major ticks on both axes by default.
+    tick_direction : {"in", "out"} or None, default None
+        Direction of tick marks on 2D axes and colorbars. None selects
+        "out" for the default style and "in" for the classic style.
+    tick_right, tick_top : bool or None, default None
+        Show both marks and labels on the right or top when True. False
+        hides both. None shows only marks in the classic style and hides
+        both in the default style.
     save_dpi : float, default 300
         Default output resolution in dots per inch.
     save_bbox : {"tight", "standard"}, default "tight"
@@ -87,66 +160,67 @@ def plot_rc(
     font_serif : sequence of str
         Font candidates used with the serif family. The default is
         ``("Arial", "Helvetica", "DejaVu Sans")``.
+    style : {"default", "classic"}, keyword-only, default "default"
+        "default" uses the dark seven-color cycle and 20% grid opacity.
+        "classic" uses a blue-to-magenta series cycle, 0.5 pt strokes,
+        15% grid opacity and automatic limits rounded to major ticks.
+        Both styles keep the active scalar colormap.
 
     Returns
     -------
     None
         Update Matplotlib's `rcParams` in place.
+
+    Raises
+    ------
+    ValueError
+        If the style or tick direction is unknown.
     """
+    if style not in ("default", "classic"):
+        raise ValueError(f"style must be 'default' or 'classic', got {style!r}")
+
     from my_mpl_style import plot_rc as base_plot_rc
 
+    classic = style == "classic"
+    if tick_direction is None:
+        tick_direction = "in" if classic else "out"
+    rc = mpl.rcParams
+    overrides = _style_overrides(rc, classic)
+    # Keep the shared grid settings used by mplot3d intact.
     base_plot_rc(
-        grid=False, tick_direction=tick_direction, tick_right=tick_right, tick_top=tick_top,
+        grid=False, tick_direction=tick_direction,
         save_dpi=save_dpi, save_bbox=save_bbox, save_pad_inches=save_pad_inches,
         font_family=font_family, font_serif=font_serif,
     )
-    mpl.rcParams.update({
-        "font.size": _TICK_LABEL_SIZE,
-        "font.weight": "normal",
-        "figure.facecolor": "white",
+    size = rc["font.size"]
+    rc.update({
+        **overrides,
         "figure.titleweight": "bold",
-        "axes.facecolor": "white",
-        "axes.edgecolor": _AXIS_COLOR,
         "axes.grid": bool(grid),
-        "axes.grid.axis": "both",
-        "axes.grid.which": "major",
         "axes.axisbelow": True,
-        "axes.labelcolor": _AXIS_COLOR,
-        "axes.labelsize": _AXIS_LABEL_SIZE,
-        "axes.labelweight": "normal",
-        "axes.spines.bottom": True,
-        "axes.spines.left": True,
-        "axes.spines.top": True,
-        "axes.spines.right": True,
-        "axes.titlesize": _AXIS_LABEL_SIZE,
+        "axes.labelsize": size * _LABEL_SCALE,
+        "axes.titlesize": size * _LABEL_SCALE,
         "axes.titleweight": "bold",
-        "axes.prop_cycle": mpl.cycler(color=_SERIES_COLORS),
-        "legend.fontsize": 9,
+        "grid.major.linewidth": .5,
+        "grid.major.alpha": .15 if classic else .2,
+        "legend.fontsize": size * .9,
         "legend.loc": "upper right",
         "legend.fancybox": False,
-        "legend.facecolor": "white",
-        "legend.edgecolor": _AXIS_COLOR,
         "legend.framealpha": 1,
-        "legend.frameon": True,
-        "xtick.bottom": True,
-        "xtick.labelbottom": True,
-        "xtick.top": bool(tick_top),
+        "xtick.top": classic if tick_top is None else bool(tick_top),
         "xtick.labeltop": bool(tick_top),
-        "ytick.left": True,
-        "ytick.labelleft": True,
-        "ytick.right": bool(tick_right),
+        "ytick.right": classic if tick_right is None else bool(tick_right),
         "ytick.labelright": bool(tick_right),
     })
-    if _TITLE_HOOK not in mpl.rcParams["figure.hooks"]:
-        mpl.rcParams["figure.hooks"] = [*mpl.rcParams["figure.hooks"], _TITLE_HOOK]
-    # The 3D renderer reads the shared grid defaults. These keys style 2D grid lines.
-    for which in ("major", "minor"):
-        mpl.rcParams.update({
-            f"grid.{which}.color": mpl.rcParamsDefault["grid.color"],
-            f"grid.{which}.alpha": .2,
-            f"grid.{which}.linewidth": .5,
-            f"grid.{which}.linestyle": "-",
-        })
+    for key in ("axes.edgecolor", "axes.labelcolor"):
+        if _is_default_color(rc[key], key):
+            rc[key] = _AXIS_COLOR
+    if _is_default_color(rc["legend.edgecolor"], "legend.edgecolor"):
+        rc["legend.edgecolor"] = "inherit"
+    if rc["grid.major.color"] is None:
+        rc["grid.major.color"] = mpl.rcParamsDefault["grid.color"]
+    if _FIGURE_HOOK not in rc["figure.hooks"]:
+        rc["figure.hooks"] = [*rc["figure.hooks"], _FIGURE_HOOK]
 
 
 def _axis_width(width, rc_key):
@@ -162,8 +236,8 @@ def ax3D_setting(
     """Apply an orthographic view, light grid, and projected ticks to a 3D axes.
 
     Draw dark gray axes with 0.5-point default strokes. Tick labels and
-    scientific notation offsets use 10-point regular text. Axis labels use
-    11-point regular text.
+    scientific notation offsets use the base font size. Axis labels are
+    10% larger. All three use regular weight.
 
     Parameters
     ----------
@@ -189,7 +263,7 @@ def ax3D_setting(
         their color to the axis lines.
     xtick_length, ytick_length, ztick_length : float, default 0.025
         Non-negative outward tick lengths as fractions of the longest
-        projected axis.
+        projected axis. Zero hides the marks and keeps the tick labels.
     grid : bool or None, default None
         Show or hide the 3D grid. Keep its current visibility when omitted.
         Visible grid lines use 15% opacity.
@@ -241,23 +315,34 @@ def ax3D_setting(
     if grid is not None:
         ax.grid(grid)
 
-    for axis, (pane_width, grid_width) in zip(axes, widths):
-        axis.line.set_color(_AXIS_COLOR)
+    # Let the screen or export canvas show around the projected 3D box.
+    if _classic_active() and mpl.colors.same_color(ax.get_facecolor(), mpl.rcParamsDefault["axes.facecolor"]):
+        ax.set_facecolor("none")
+
+    size = mpl.rcParams["font.size"]
+    lengths = (xtick_length, ytick_length, ztick_length)
+    for axis, (pane_width, grid_width), length in zip(axes, widths, lengths):
+        if _is_default_color(axis.line.get_color(), "axes.edgecolor"):
+            axis.line.set_color(_AXIS_COLOR)
+        color = axis.line.get_color()
         axis.line.set_linewidth(_axis_width(axis.line.get_linewidth(), "axes.linewidth"))
-        axis.pane.set_facecolor("none")
         axis.pane.set_linewidth(_axis_width(pane_width, "patch.linewidth"))
         if box_on:
-            axis.pane.set_edgecolor(_AXIS_COLOR)
+            axis.pane.set_edgecolor(color)
         # mplot3d reads these per-axis settings when it draws ticks and grid lines.
         tick_axis = "ytick" if axis.axis_name == "y" else "xtick"
         tick_widths = axis._axinfo["tick"]["linewidth"]
         tick_widths[True] = _axis_width(tick_widths[True], f"{tick_axis}.major.width")
         tick_widths[False] = _axis_width(tick_widths[False], f"{tick_axis}.minor.width")
-        axis._axinfo["grid"].update(color=_GRID_COLOR, linewidth=_axis_width(grid_width, "grid.linewidth"),
-                                    linestyle="-")
-        axis.set_tick_params(which="both", colors=_AXIS_COLOR, labelsize=_TICK_LABEL_SIZE)
-        axis.label.set(color=_AXIS_COLOR, fontsize=_AXIS_LABEL_SIZE, fontweight="normal")
-        axis.get_offset_text().set(color=_AXIS_COLOR, fontsize=_TICK_LABEL_SIZE, fontweight="normal")
+        axis._axinfo["grid"].update(color=mpl.colors.to_rgba(color, .15),
+                                    linewidth=_axis_width(grid_width, "grid.linewidth"))
+        # mplot3d restores tick-line visibility on every draw.
+        axis.set_tick_params(which="both", color=color if length else "none",
+                             labelcolor=color, labelsize=size)
+        if _is_default_color(axis.label.get_color(), "axes.labelcolor"):
+            axis.label.set_color(color)
+        axis.label.set(fontsize=size * _LABEL_SCALE, fontweight="normal")
+        axis.get_offset_text().set(color=color, fontsize=size, fontweight="normal")
         # Matplotlib copies label properties from the first tick when adding ticks.
         for tick in (*axis.majorTicks, *axis.minorTicks):
             tick.label1.set_fontweight("normal")

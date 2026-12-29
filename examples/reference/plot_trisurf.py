@@ -10,20 +10,10 @@ import numpy as np
 import mpl_depth_style
 
 
-STYLE = {
-    'figure.figsize': (4.25, 3.15),
-    'figure.constrained_layout.use': True,
-    'figure.constrained_layout.h_pad': 0.15,
-    'figure.constrained_layout.w_pad': 0.18,
-    'axes.titlepad': 7,
-}
-
-
 def draw(data_dir):
-    fig, ax = plt.subplots(subplot_kw={"projection": "vtk3d"})
-    t = np.linspace(-2, 2, 61)
-    x, y = np.meshgrid(t, t)
-    z = np.exp(x * np.sin(y))
+    mpl_depth_style.plot_rc()
+    fig, ax = plt.subplots(figsize=(4.25, 3.55), layout="constrained",
+                           subplot_kw={"projection": "vtk3d"})
 
     fig.set_size_inches(6.2, 5.0)
     with np.load(data_dir / "cheese.npz", allow_pickle=False) as data:
@@ -31,8 +21,7 @@ def draw(data_dir):
         faces = data["elements"]
     u = x * np.sin(z) + y * np.sin(x**2)
     surface = ax.plot_trisurf(x, y, z, triangles=faces, values=u[faces].mean(axis=1),
-                              association="cell", cmap="viridis", vmin=u.min(), vmax=u.max(),
-                              shade=False)
+                              association="cell", cmap=plt.get_cmap(), vmin=u.min(), vmax=u.max())
     ax.set_title(f"cheese · {len(faces):,} triangles")
     ax.set(xlabel="x", ylabel="y", zlabel="z")
     mpl_depth_style.ax3D_setting(ax)
@@ -40,21 +29,20 @@ def draw(data_dir):
     return fig
 
 
+@plt.rc_context()
 def save(output, data_dir):
-    with plt.rc_context(STYLE):
-        mpl_depth_style.plot_rc(save_bbox="standard")
-        try:
-            fig = draw(data_dir)
-            fig.get_layout_engine().set(rect=(.06, .10, .88, .87))
-            fig.suptitle('plot_trisurf', fontfamily="monospace", fontsize=12)
-            fig.savefig(output, facecolor="white", dpi=140)
-        finally:
-            for number in plt.get_fignums():
-                fig = plt.figure(number)
-                for ax in fig.axes:
-                    if isinstance(ax, mpl_depth_style.VtkAxes):
-                        ax.remove()
-                plt.close(fig)
+    existing = set(plt.get_fignums())
+    try:
+        fig = draw(data_dir)
+        fig.suptitle('plot_trisurf', fontfamily="monospace")
+        fig.savefig(output, dpi=140)
+    finally:
+        for number in set(plt.get_fignums()) - existing:
+            fig = plt.figure(number)
+            for ax in fig.axes:
+                if isinstance(ax, mpl_depth_style.VtkAxes):
+                    ax.remove()
+            plt.close(fig)
 
 
 if __name__ == "__main__":

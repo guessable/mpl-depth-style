@@ -14,7 +14,7 @@
 
 ## 快速开始
 
-导入 `mpl_depth_style` 注册 `vtk3d` 投影。创建图形前调用 `mpl_depth_style.plot_rc()`，设置字体、二维图样式和七色循环。参见[样式示例](docs/scene.md#plot_rc)。
+导入 `mpl_depth_style` 即可注册 `vtk3d` 投影。两个样式函数都可选。创建图形前调用 `plot_rc()` 设置字体、七色循环和二维样式，绘图后对需要调整的三维子图调用 `ax3D_setting(ax)`。参见[样式示例](docs/scene.md#plot_rc)。
 
 ```python
 import matplotlib.pyplot as plt
@@ -42,6 +42,8 @@ plt.show()
 ```
 
 用 `ax.view_init()` 调整视角，用 `surface.set_heights()` 或 `surface.set_values()` 更新数据。同一个坐标轴上的多个 VTK 图元共用深度缓冲区。
+
+`plot_rc()` 等同于 `plot_rc(style="default")`，保留当前背景和 Matplotlib 原生线宽。使用 `plot_rc(style="classic", grid=True)` 可切换到浅灰画布、细线、四边向内刻度和从蓝色到洋红色的七色循环。`classic` 默认以白底导出，两种风格都沿用当前的连续色图。参见[两种风格的对比图](docs/scene.md#plot_rc)。
 
 `ax3D_setting` 为三维子图设置等比例、正交视角和常规字重刻度。省略范围或刻度位置时使用坐标轴的当前设置。传入 `grid=False` 可以关闭该子图的网格。
 

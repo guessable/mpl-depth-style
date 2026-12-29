@@ -1,6 +1,25 @@
 # Styles and plot handles
 
-Call [`plot_rc`](#plot_rc) before creating figures to set typography, export defaults, and 2D styling. Call [`ax3D_setting`](#ax3d_setting) on each 3D subplot to set its view, panes, grid, and ticks. Both are optional.
+Importing `mpl_depth_style` registers the `vtk3d` projection and leaves Matplotlib's style unchanged. Use either helper independently.
+
+| To change | Call | Scope |
+| --- | --- | --- |
+| Fonts, series colors, 2D grid, legend and export settings | [`plot_rc()`](#plot_rc) before creating the figure | Matplotlib `rcParams` |
+| Camera, proportions, panes and projected ticks | [`ax3D_setting(ax)`](#ax3d_setting) after plotting | One `3d` or `vtk3d` subplot |
+
+To use a different base font size for a single figure, set `font.size` before calling `plot_rc`. Save the figure inside the context so the renderer can resolve the same fonts and export settings.
+
+```python
+import matplotlib.pyplot as plt
+import mpl_depth_style
+
+with plt.rc_context({"font.size": 12}):
+    mpl_depth_style.plot_rc(grid=True)
+    fig, ax = plt.subplots()
+    ax.plot([0, 1, 2], [0, 1, 0])
+    ax.set(xlabel="Time", ylabel="Amplitude", title=r"Signal $u(t)$")
+    fig.savefig("signal.png")
+```
 
 ## Run the examples
 
@@ -14,18 +33,6 @@ import mpl_depth_style
 t = np.linspace(-1, 1, 41)
 x, y = np.meshgrid(t, t)
 z = .55 * np.cos(2*x) * np.sin(2*y)
-
-
-def new_scene(columns=1):
-    fig, axes = plt.subplots(1, columns, figsize=(3.8*columns, 3.65), layout="constrained",
-                             subplot_kw={"projection": "vtk3d"})
-    for ax in np.atleast_1d(axes):
-        ax.set(xlabel="x", ylabel="y", zlabel="z")
-    return fig, axes
-
-
-def sample(ax, **style):
-    return ax.plot_surface(x, y, z, **style)
 ```
 
 ## Style helpers
@@ -33,49 +40,54 @@ def sample(ax, **style):
 ### `plot_rc`
 
 ```text
-mpl_depth_style.plot_rc(grid=False, tick_direction="out", tick_right=False, tick_top=False,
-                  save_dpi=300, save_bbox="tight", save_pad_inches=0.05,
-                  font_family="serif",
-                  font_serif=("Arial", "Helvetica", "DejaVu Sans"))
+mpl_depth_style.plot_rc(grid=False, tick_direction=None, tick_right=None, tick_top=None,
+                        save_dpi=300, save_bbox="tight", save_pad_inches=0.05,
+                        font_family="serif", font_serif=("Arial", "Helvetica", "DejaVu Sans"),
+                        *, style="default")
 ```
 
-Apply a figure style before creating a figure. The preset uses the my-mpl-style font families, Computer Modern for math, and export settings. [my-mpl-style](https://github.com/guessable/my-mpl-style#plot_rc)
+Use `plot_rc()` for the default style or `plot_rc(style="classic")` for a light theme with fine strokes, inward ticks and a seven-color cycle ending in magenta. Call it before creating the figure. Pass `grid=True` to show the 2D grid with either preset.
 
-| Element | Default |
-| --- | --- |
-| Tick labels | 10 pt, normal weight |
-| Axis labels | 11 pt, normal weight |
-| Axes titles | 11 pt, bold |
-| Figure titles | Bold |
-| Legend | 9 pt, upper right, white background, square frame |
-| 2D axes | Four dark gray spines with outward bottom and left ticks |
-| 2D major grid | Matplotlib's standard gray, 0.5 pt as in my-mpl-style, 20% opacity |
+| Element | `"default"` | `"classic"` |
+| --- | --- | --- |
+| Series colors | Dark blue, rose, teal, ochre, purple, green, gray | Blue, orange, gold, violet, green, cyan, magenta |
+| Figure background | Active settings | Light gray on screen, white on export |
+| Titles and annotations | Active text color | Dark gray (`#212121`) |
+| Matplotlib curves, spines, ticks and legend frames | Active line widths | 0.5 pt |
+| Automatic 2D limits | Active margins and locator | Rounded to major ticks without extra margins |
+| 2D ticks | Outward, bottom and left | Inward, all four sides |
+| 2D tick labels | Bottom and left | Bottom and left |
+| Colorbar tick labels | Active tick size | 90% of the base font size in pyplot figures |
+| 2D major grid | Gray, 0.5 pt, 20% opacity | Dark gray, 0.5 pt, 15% opacity |
+| 2D minor grid, when enabled | Active settings | Dotted, 0.5 pt, 25% opacity |
 
-Matplotlib controls the widths of 2D spines and legend frames. Its standard defaults are 0.8 pt and 1 pt respectively.
+Both presets use the [my-mpl-style](https://github.com/guessable/my-mpl-style#plot_rc) font families and Computer Modern math. At the default 10 pt base size, axes titles and labels are 11 pt and legends are 9 pt. Axes and figure titles are bold. Legends have square corners and appear in the upper right. The classic preset uses 30 pt legend samples at the default font size. VTK geometry uses its own [pixel widths](api.md#common-style-options).
+
+The classic canvas is `#F5F5F5` around white 2D axes. Use `fig.savefig("plot.png", facecolor=fig.get_facecolor())` to include the screen background in the file. A custom canvas color, export color or stroke width takes precedence over the preset. Both presets keep the active scalar colormap and spine visibility. Explicit axis limits take precedence over autoscaling.
 
 In pyplot figures, bold axes titles and figure titles use a thin stroke on the original MathText outlines. For example, `ax.set_title(r"Case 2, $\alpha_1=0.5$")` uses Computer Modern math, including the italic Greek letter and the upright numbers. Title formulas follow the configured math font. Stroked titles export as vector paths in PDF and SVG.
 
-The seven series colors are `#4477BB`, `#CC4466`, `#117788`, `#775500`, `#882288`, `#228833`, and `#444444`, in that order. They come from Paul Tol's dark palette, which is designed to provide contrast on white. Matplotlib's `lines.linewidth` controls native data curves, and scalar plots use their active colormap. [Paul Tol's palette](https://sronpersonalpages.nl/~pault/)
+The default cycle uses [Paul Tol's dark palette](https://sronpersonalpages.nl/~pault/) with the sequence `#4477BB`, `#CC4466`, `#117788`, `#775500`, `#882288`, `#228833`, `#444444`. The classic cycle uses floating-point RGB values corresponding to `#1171BE`, `#DD5400`, `#EDB120`, `#8516D1`, `#3BAA32`, `#2FBEEF`, `#D1048B` in 8-bit color.
 
-Tick marks on 2D plots, including contours, and on colorbars use Matplotlib's default direction, size, width, and color. Matplotlib places the colorbar tick marks on the appropriate side for its orientation. Call [`ax3D_setting`](#ax3d_setting) on a `3d` or `vtk3d` subplot for the orthographic camera, transparent panes with gray back outlines, and outward projected ticks.
+Colorbars use the preset's tick direction. Matplotlib places their ticks according to orientation. For an orthographic camera, transparent panes and outward projected ticks, call [`ax3D_setting`](#ax3d_setting) on a `3d` or `vtk3d` subplot.
 
 **Parameters**
 
 - **`grid`** (bool, default `False`)
 
-  Draw the major grid on 2D axes.
+  Show the 2D grid. Matplotlib selects major ticks on both axes by default. The `grid.major.linewidth` and `grid.major.alpha` settings also apply when you enable the grid later with `ax.grid(True)`.
 
-- **`tick_direction`** (`"in"` or `"out"`, default `"out"`)
+- **`tick_direction`** (`"in"`, `"out"` or `None`, default `None`)
 
-  Direction of tick marks on 2D axes and colorbars.
+  Direction of tick marks on 2D axes and colorbars. `None` selects the preset's direction. For example, `plot_rc(style="classic", tick_direction="out")` keeps the fine strokes and points the ticks outward.
 
-- **`tick_right`** (bool, default `False`)
+- **`tick_right`** (bool or `None`, default `None`)
 
-  Add ticks and tick labels to the right Y spine on 2D axes.
+  Show both tick marks and labels on the right Y spine with `True`, or hide both with `False`. With `None`, the classic style shows marks only and the default style hides both.
 
-- **`tick_top`** (bool, default `False`)
+- **`tick_top`** (bool or `None`, default `None`)
 
-  Add ticks and tick labels to the top X spine on 2D axes.
+  Control the top X spine independently using the same choices as `tick_right`.
 
 - **`save_dpi`** (float, default `300`)
 
@@ -97,34 +109,53 @@ Tick marks on 2D plots, including contours, and on colorbars use Matplotlib's de
 
   Font candidates used when the font family is serif.
 
+- **`style`** (`"default"` or `"classic"`, keyword-only, default `"default"`)
+
+  Select the series colors, stroke widths, 2D ticks and grid appearance shown above. Omitting `style` is equivalent to passing `style="default"`.
+
 **Returns**
 
 `None`. The function updates Matplotlib's `rcParams`. Use `with plt.rc_context():` to limit the style to one figure.
 
+**Raises**
+
+- **`ValueError`**
+
+  If the style or tick direction is unknown.
+
 **Examples**
 
+Each column shows the screen background of its preset. The curves and solid surfaces use the series cycle. The filled contours use the same data and scalar colormap in both columns.
+
 ```python
-with plt.rc_context():
-    mpl_depth_style.plot_rc(grid=True)
-    fig = plt.figure(figsize=(11.8, 3.8), layout="constrained")
-    fig.get_layout_engine().set(wspace=.16)
-    curves = fig.add_subplot(131)
-    for i in range(7):
-        curves.plot(t, i + .35 * np.cos(4 * t + i * .6))
-    curves.set(xlabel="Time", ylabel="Amplitude", title="Seven-color cycle")
+mpl_depth_style.plot_rc()
+fig = plt.figure(figsize=(11.6, 6.6), layout="constrained")
+fig.get_layout_engine().set(w_pad=.12, h_pad=.09)
+for panel, style in zip(fig.subfigures(1, 2, wspace=.035), ("default", "classic")):
+    with plt.rc_context():
+        mpl_depth_style.plot_rc(style=style, grid=True)
+        panel.set_facecolor(plt.rcParams["figure.facecolor"])
+        cells = panel.add_gridspec(2, 2, height_ratios=[1, 1.15], hspace=.1, wspace=.2)
+        curves = panel.add_subplot(cells[0, :])
+        for i in range(7):
+            curves.plot(t, i + .35 * np.cos(4 * t + i * .6))
+        curves.set(ylim=(-1, 7), xlabel="Time", ylabel="Amplitude",
+                   title=f'style="{style}"')
 
-    contours = fig.add_subplot(132)
-    filled = contours.contourf(x, y, z, levels=12)
-    contours.set(xlabel="x", ylabel="y", aspect="equal", title="Filled contours")
-    fig.colorbar(filled, ax=contours, shrink=.75, pad=.05)
+        contours = panel.add_subplot(cells[1, 0])
+        filled = contours.contourf(x, y, z, levels=12)
+        contours.set(xlabel="x", ylabel="y", aspect="equal", title="Filled contours")
+        panel.colorbar(filled, ax=contours, location="bottom", shrink=.85, ticks=[-.5, 0, .5])
 
-    ax = fig.add_subplot(133, projection="vtk3d")
-    sample(ax, cmap="viridis")
-    mpl_depth_style.ax3D_setting(ax, xticks=[-1, 0, 1], yticks=[-1, 0, 1], zticks=[-.5, 0, .5])
-    ax.set(xlabel="x", ylabel="y", zlabel="z", title=r"3D surface $|z| \leq 0.55$")
+        ax = panel.add_subplot(cells[1, 1], projection="vtk3d")
+        ax.plot_surface(x, y, z)
+        mpl_depth_style.ax3D_setting(ax, (-1, 1), (-1, 1), (-.6, .6),
+                                     xticks=[-1, 0, 1], yticks=[-1, 0, 1], zticks=[-.5, 0, .5])
+        ax.set(xlabel="x", ylabel="y", title=r"Surface $|z| \leq 0.55$")
+        ax.set_zlabel("z", labelpad=-2)
 ```
 
-<img src="gallery/reference/plot_rc.png" width="800" alt="Seven lines, filled contours with a colorbar, and a 3D surface using plot_rc">
+<img src="gallery/reference/plot_rc.png" width="950" alt="Default and classic styles compared on seven curves, filled contours with colorbars and 3D surfaces">
 
 [Source code](../examples/reference/plot_rc.py).
 
@@ -138,9 +169,9 @@ mpl_depth_style.ax3D_setting(ax=None, xlim=None, ylim=None, zlim=None, *,
                      ytick_length=0.025, ztick_length=0.025, grid=None)
 ```
 
-Use an orthographic view at elevation 30° and azimuth −127.5°. The three back panes have transparent faces and gray outlines. The axes, outlines, ticks, and grid lines default to 0.5 pt and respect custom widths. Grid opacity is 15%. Outward ticks are 2.5% as long as the longest projected axis.
+Use an orthographic view at elevation 30° and azimuth −127.5°. The three back panes have transparent faces and gray outlines. With the classic preset, the 3D axes background is transparent unless a custom color is set. The axes, outlines, ticks, and grid lines default to 0.5 pt and respect custom widths. Grid opacity is 15%. Outward ticks are 2.5% as long as the longest projected axis.
 
-Tick labels and scientific notation offsets use 10 pt regular text. Axis labels use 11 pt regular text. [my-mpl-style](https://github.com/guessable/my-mpl-style#3d-axes)
+Tick labels and scientific notation offsets use the current base font size. Axis labels are 10% larger. Both use regular weight. At the default base size, this gives 10 pt ticks and 11 pt labels. Grid lines follow the axis color and retain the current line style. [Projected ticks in my-mpl-style](https://github.com/guessable/my-mpl-style#3d-axes)
 
 **Parameters**
 
@@ -178,7 +209,7 @@ Tick labels and scientific notation offsets use 10 pt regular text. Axis labels 
 
 - **`xtick_length`, `ytick_length`, `ztick_length`** (float, default `0.025`)
 
-  Non-negative lengths of outward tick marks as fractions of the longest projected axis. Lengths adjust to the view and figure size.
+  Non-negative lengths of outward tick marks as fractions of the longest projected axis. Lengths adjust to the view and figure size. A length of `0` hides the marks while keeping their labels.
 
 - **`grid`** (bool or `None`, default `None`)
 
@@ -191,11 +222,12 @@ Tick labels and scientific notation offsets use 10 pt regular text. Axis labels 
 **Examples**
 
 ```python
-fig, (native, styled) = new_scene(2)
-fig.set_size_inches(8.2, 4.05)
+fig, (native, styled) = plt.subplots(1, 2, figsize=(8.2, 4.05), layout="constrained",
+                                     subplot_kw={"projection": "vtk3d"})
 fig.get_layout_engine().set(w_pad=.17, h_pad=.18, wspace=.12)
 for ax in (native, styled):
-    sample(ax, cmap="viridis")
+    ax.plot_surface(x, y, z, cmap=plt.get_cmap())
+    ax.set(xlabel="x", ylabel="y", zlabel="z")
 native.set_title("Matplotlib defaults")
 mpl_depth_style.ax3D_setting(styled)
 styled.set_title("Styled axes")

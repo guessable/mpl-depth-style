@@ -108,6 +108,9 @@ class VtkAxes(Axes3D):
         self._fit_aspect = False
         self._box_aspect_dirty = False
         self._limits_dirty = False
+        # Reapplying the default data aspect can reset an explicit box aspect.
+        if kwargs.get("aspect") == "auto" and kwargs.get("box_aspect") is not None:
+            kwargs.pop("aspect")
         super().__init__(*args, **kwargs)
         self.renderer = vtk.vtkRenderer()
         self.window = vtk.vtkRenderWindow()
@@ -270,6 +273,21 @@ class VtkAxes(Axes3D):
     def draw(self, renderer):
         self._fit_if_needed()
         super().draw(renderer)
+
+    def get_tightbbox(self, renderer=None, *, call_axes_locator=True,
+                      bbox_extra_artists=None, for_layout_only=False):
+        """Include projected axis labels in tight exports after layout settles."""
+        # Axes3D measures ticks in layout-only mode, which omits the labels.
+        if self._axis3don and not for_layout_only and bbox_extra_artists is None:
+            bbox_extra_artists = self.get_default_bbox_extra_artists()
+            bbox_extra_artists.extend(
+                axis.label for axis in (self.xaxis, self.yaxis, self.zaxis)
+                if axis.get_visible() and axis.label.get_visible()
+                and axis.label.get_in_layout() and axis.label.get_text()
+            )
+        return super().get_tightbbox(renderer, call_axes_locator=call_axes_locator,
+                                     bbox_extra_artists=bbox_extra_artists,
+                                     for_layout_only=for_layout_only)
 
     def _sync_camera(self, projection, affine):
         # Matplotlib first projects data with get_proj(), then maps xy with

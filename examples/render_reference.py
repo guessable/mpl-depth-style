@@ -27,13 +27,6 @@ HEADINGS = re.compile(r"^##(#?) (.+)\n", re.MULTILINE)
 SOURCE_LINK = re.compile(r"\n\n\[Source code\]\(\.\./examples/[^)\n]+\)\.")
 PLOTTING_METHODS = {"plot_surface", "plot_trisurf", "plot_isosurface", "plot", "scatter"}
 STYLE_HELPERS = {"plot_rc", "ax3D_setting"}
-STYLE = {
-    "figure.figsize": (4.25, 3.15),
-    "figure.constrained_layout.use": True,
-    "figure.constrained_layout.h_pad": .15,
-    "figure.constrained_layout.w_pad": .18,
-    "axes.titlepad": 7,
-}
 
 
 @dataclass(frozen=True)
@@ -73,7 +66,8 @@ def read_reference():
     for page in PAGES:
         text = (DOCS / page).read_text(encoding="utf-8")
         # Keep the shared setup body. Each generated script provides its imports.
-        setups[page] = CODE_BLOCK.search(text).group(1).split("\n\n", 1)[1].strip()
+        setup = CODE_BLOCK.search(text, text.index("## Run the examples"))
+        setups[page] = setup.group(1).split("\n\n", 1)[1].strip()
         sections = list(HEADINGS.finditer(text))
         ends = [h.start() for h in sections[1:]] + [len(text)]
         for heading, end in zip(sections, ends):
@@ -112,39 +106,26 @@ import matplotlib.pyplot as plt
 import numpy as np
 
 import mpl_depth_style'''
-    style_lines = [f"    {key!r}: {value!r}," for key, value in STYLE.items()]
-    style = "\n".join(["STYLE = {", *style_lines, "}"])
-
     dataset = example.dataset
     draw_args = "data_dir" if dataset else ""
     data_arg = ", data_dir" if dataset else ""
     body = setup + "\n\n" + example.code
-    if ".ax3D_setting(" not in example.code:
-        body += """
-
-for panel in fig.axes:
-    if isinstance(panel, mpl_depth_style.VtkAxes):
-        mpl_depth_style.ax3D_setting(panel)"""
     draw = f"def draw({draw_args}):\n{indent(body, '    ')}\n    return fig"
 
-    style_call = ""
-    layout_call = ""
-    if example.name not in ("ax3D_setting", "plot_rc"):
-        style_call = '\n        mpl_depth_style.plot_rc(save_bbox="standard")'
-        layout_call = "\n            fig.get_layout_engine().set(rect=(.06, .10, .88, .87))"
-    save = f'''def save(output{data_arg}):
-    with plt.rc_context(STYLE):{style_call}
-        try:
-            fig = draw({draw_args}){layout_call}
-            fig.suptitle({example.title!r}, fontfamily="monospace", fontsize=12)
-            fig.savefig(output, facecolor="white", dpi=140)
-        finally:
-            for number in plt.get_fignums():
-                fig = plt.figure(number)
-                for ax in fig.axes:
-                    if isinstance(ax, mpl_depth_style.VtkAxes):
-                        ax.remove()
-                plt.close(fig)'''
+    save = f'''@plt.rc_context()
+def save(output{data_arg}):
+    existing = set(plt.get_fignums())
+    try:
+        fig = draw({draw_args})
+        fig.suptitle({example.title!r}, fontfamily="monospace")
+        fig.savefig(output, dpi=140)
+    finally:
+        for number in set(plt.get_fignums()) - existing:
+            fig = plt.figure(number)
+            for ax in fig.axes:
+                if isinstance(ax, mpl_depth_style.VtkAxes):
+                    ax.remove()
+            plt.close(fig)'''
 
     cli = f'''if __name__ == "__main__":
     parser = ArgumentParser(description=__doc__)
@@ -158,7 +139,7 @@ for panel in fig.axes:
     save(args.output, args.data_dir)'''
     else:
         cli += "\n    save(parser.parse_args().output)"
-    return "\n\n\n".join((header, style, draw, save, cli)) + "\n"
+    return "\n\n\n".join((header, draw, save, cli)) + "\n"
 
 
 def write_gallery(examples):

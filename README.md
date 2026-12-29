@@ -14,7 +14,7 @@ Requires Python 3.11+, NumPy 1.25+, Matplotlib 3.11.x, VTK 9.4–9.x, and a work
 
 ## Quickstart
 
-Import `mpl_depth_style` to register the `vtk3d` projection. Call `mpl_depth_style.plot_rc()` before creating a figure to set typography, 2D styling, and a seven-color series cycle. See the [style preview](docs/scene.md#plot_rc).
+Import `mpl_depth_style` to register the `vtk3d` projection. Both style helpers are optional. Call `plot_rc()` before creating the figure for typography, a seven-color cycle and 2D styling. Then call `ax3D_setting(ax)` on each 3D subplot you want to style. [Style preview](docs/scene.md#plot_rc)
 
 ```python
 import matplotlib.pyplot as plt
@@ -42,6 +42,8 @@ plt.show()
 ```
 
 Use `ax.view_init()` to change the view and `surface.set_heights()` or `surface.set_values()` to update data. Multiple plots on the same axes share the VTK depth buffer.
+
+`plot_rc()` and `plot_rc(style="default")` keep the active backgrounds and native line widths. Use `plot_rc(style="classic", grid=True)` for a light gray canvas, fine strokes, inward ticks and a seven-color cycle from blue to magenta. The classic preset exports on white by default. Both presets keep the active scalar colormap. [Compare the two styles](docs/scene.md#plot_rc)
 
 `ax3D_setting` applies equal data scaling, an orthographic view, and projected ticks with regular-weight labels. Omitted limits and tick locations use the current axes settings. Pass `grid=False` to hide the 3D grid on that subplot.
 

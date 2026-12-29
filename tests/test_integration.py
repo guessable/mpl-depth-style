@@ -256,6 +256,165 @@ def test_plot_rc_styles_2d_and_preserves_3d_grid_and_panes():
     assert matplotlib.rcParams["image.cmap"] == original_cmap
 
 
+def test_plot_rc_keeps_the_active_theme_and_scales_from_base_font_size():
+    theme = {
+        "font.size": 12, "font.weight": "medium", "axes.labelweight": "bold",
+        "figure.facecolor": "#222222", "axes.facecolor": "#333333",
+        "axes.edgecolor": "white", "axes.labelcolor": "lightgray",
+        "axes.spines.top": False, "xtick.bottom": False, "ytick.labelleft": False,
+        "legend.frameon": False, "legend.facecolor": "inherit",
+        "grid.major.color": "silver", "grid.linestyle": "--",
+        "grid.minor.alpha": .08, "axes.grid.axis": "y",
+    }
+    with plt.rc_context(theme):
+        m.plot_rc(grid=True)
+        m.plot_rc(grid=True)
+        assert {key: matplotlib.rcParams[key] for key in theme} == theme
+        _, ax = plt.subplots()
+        assert not ax.spines["top"].get_visible()
+        assert ax.set_xlabel("Time").get_fontsize() == pytest.approx(13.2)
+        assert ax.set_title("Signal").get_fontsize() == pytest.approx(13.2)
+        ax.plot([0, 1], label="Example")
+        legend = ax.legend()
+        assert not legend.get_frame_on()
+        assert legend.get_texts()[0].get_fontsize() == pytest.approx(10.8)
+        assert not any(line.get_visible() for line in ax.get_xgridlines())
+        assert all(line.get_linestyle() == "--" for line in ax.get_ygridlines())
+
+
+@pytest.mark.parametrize("projection", ["3d", "vtk3d"])
+def test_ax3D_setting_preserves_theme_and_can_hide_tick_marks(projection):
+    with plt.rc_context({"font.size": 12, "axes.edgecolor": "navy", "grid.linestyle": ":"}):
+        fig, ax = _figure(projection)
+        ax.set_zlabel("Height", color="purple")
+        m.ax3D_setting(ax, xtick_length=0, grid=True)
+        fig.canvas.draw()
+        tick = ax.xaxis.get_major_ticks()[1]
+        assert matplotlib.colors.to_rgba(tick.tick1line.get_color())[-1] == 0
+        assert tick.label1.get_visible() and tick.label1.get_color() == "navy"
+        assert tick.label1.get_fontsize() == 12
+        assert ax.zaxis.label.get_fontsize() == pytest.approx(13.2)
+        assert ax.zaxis.label.get_color() == "purple"
+        assert ax.xaxis._axinfo["grid"]["linestyle"] == ":"
+        assert ax.yaxis.get_major_ticks()[1].tick1line.get_color() == "navy"
+        m.ax3D_setting(ax)
+        fig.canvas.draw()
+        assert tick.tick1line.get_color() == "navy"
+
+
+def test_plot_rc_classic_strokes_ticks_and_colors():
+    with plt.rc_context({"image.cmap": "inferno"}):
+        m.plot_rc(style="classic", grid=True)
+        fig, ax = plt.subplots()
+        colors = []
+        for i in range(8):
+            line, = ax.plot([0, 1], [i, i + 1], label=str(i))
+            colors.append(matplotlib.colors.to_hex(line.get_color()))
+        assert colors == ["#1171be", "#dd5400", "#edb120", "#8516d1", "#3baa32",
+                          "#2fbeef", "#d1048b", "#1171be"]
+        np.testing.assert_allclose(line.get_color(), (.066, .443, .745))
+        legend = ax.legend()
+        assert line.get_linewidth() == legend.get_frame().get_linewidth() == .5
+        assert legend.handlelength * legend.get_texts()[0].get_fontsize() == pytest.approx(30)
+        assert all(spine.get_linewidth() == .5 for spine in ax.spines.values())
+        for axis in (ax.xaxis, ax.yaxis):
+            tick = axis.get_major_ticks()[0]
+            assert tick.get_tickdir() == "in"
+            assert tick.tick1line.get_visible() and tick.tick2line.get_visible()
+            assert tick.label1.get_visible() and not tick.label2.get_visible()
+            assert tick.tick1line.get_markeredgewidth() == .5
+            assert tick.gridline.get_alpha() == .15
+            assert tick.gridline.get_linewidth() == .5
+
+        _, scene = _figure()
+        line, = scene.plot([0, 1], [0, 1])
+        assert matplotlib.colors.to_hex(line.constant_color) == colors[0]
+        assert scene.get_aspect() == "auto"
+        surface = scene.plot_surface([0, 1], [0, 1], [[0, 1], [1, 0]], values=[[0, 1], [1, 0]])
+        assert surface.get_cmap().name == "inferno"
+        m.ax3D_setting(scene)
+        assert (scene.elev, scene.azim) == (30, -127.5)
+        assert scene.get_facecolor()[-1] == 0
+        fig.canvas.draw()
+
+
+def test_classic_light_canvas_export_and_limits(tmp_path):
+    with plt.rc_context():
+        m.plot_rc(style="classic")
+        fig, ax = plt.subplots()
+        ax.plot([0, 1], [.16, .83])
+        title = ax.set_title("Example")
+        fig.canvas.draw()
+        assert matplotlib.colors.to_hex(title.get_color()) == "#212121"
+        assert matplotlib.colors.to_hex(ax.get_facecolor()) == "#ffffff"
+        np.testing.assert_array_equal(np.asarray(fig.canvas.buffer_rgba())[0, 0], [245, 245, 245, 255])
+        np.testing.assert_allclose(ax.get_xlim(), [0, 1])
+        for bound in ax.get_ylim():
+            assert np.isclose(bound, ax.get_yticks()).any()
+
+        png = tmp_path / "classic.png"
+        fig.savefig(png, dpi=90)
+        np.testing.assert_array_equal(plt.imread(png)[0, 0], [1, 1, 1, 1])
+        fig.savefig(png, dpi=90, facecolor=fig.get_facecolor())
+        np.testing.assert_allclose(plt.imread(png)[0, 0, :3], 245 / 255)
+
+
+def test_classic_preserves_custom_theme():
+    theme = {"figure.facecolor": "ivory", "axes.facecolor": "linen",
+             "text.color": "navy", "axes.xmargin": .1, "legend.handlelength": 4.}
+    with plt.rc_context(theme):
+        m.plot_rc(style="classic")
+        assert matplotlib.rcParams["savefig.facecolor"] == "auto"
+        assert {k: matplotlib.rcParams[k] for k in theme} == theme
+        _, ax = _figure()
+        m.ax3D_setting(ax)
+        assert ax.get_facecolor() == matplotlib.colors.to_rgba("linen")
+
+
+def test_plot_rc_style_switches_are_scoped_and_reversible():
+    with plt.rc_context({"axes.linewidth": 1.25, "xtick.major.width": .5, "grid.minor.alpha": .08}):
+        m.plot_rc(True, "out", False, False)
+        default = matplotlib.rcParams.copy()
+        m.plot_rc(style="classic", grid=True)
+        m.plot_rc(style="classic", grid=True)
+        assert matplotlib.rcParams["axes.linewidth"] == 1.25
+        assert matplotlib.rcParams["grid.minor.alpha"] == .08
+        with plt.rc_context():
+            m.plot_rc(style="default", grid=True)
+            assert default == matplotlib.rcParams
+        assert matplotlib.rcParams["lines.linewidth"] == .5
+        m.plot_rc(grid=True)
+        assert default == matplotlib.rcParams
+
+        with pytest.raises(ValueError, match="style"):
+            m.plot_rc(style="unknown")
+        assert default == matplotlib.rcParams
+        m.plot_rc(style="classic")
+        matplotlib.rcParams["lines.linewidth"] = 2.25
+        m.plot_rc()
+        assert matplotlib.rcParams["lines.linewidth"] == 2.25
+
+
+def test_plot_rc_classic_accepts_explicit_tick_settings():
+    with plt.rc_context():
+        m.plot_rc(style="classic", tick_direction="out", tick_top=False, tick_right=True)
+        fig, ax = plt.subplots()
+        top = ax.xaxis.get_major_ticks()[0]
+        right = ax.yaxis.get_major_ticks()[0]
+        assert not top.tick2line.get_visible() and not top.label2.get_visible()
+        assert right.tick2line.get_visible() and right.label2.get_visible()
+        data = ax.contourf(np.arange(9).reshape(3, 3))
+        cb = fig.colorbar(data)
+        horizontal = fig.colorbar(data, ax=ax, orientation="horizontal")
+        fig.canvas.draw()
+        assert cb.ax.yaxis.get_major_ticks()[0].label2.get_fontsize() == 9
+        assert horizontal.ax.xaxis.get_major_ticks()[0].label1.get_fontsize() == 9
+        assert ax.yaxis.get_major_ticks()[0].label1.get_fontsize() == 10
+        tick = cb.ax.yaxis.get_major_ticks()[0]
+        assert tick.get_tickdir() == "out"
+        assert tick.tick2line.get_visible() and not tick.tick1line.get_visible()
+
+
 @pytest.mark.parametrize("method", ["contour", "contourf"])
 def test_contours_and_colorbars_use_native_tick_marks(method):
     def tick_marks():
@@ -408,6 +567,24 @@ def test_vtk_projection_and_depth(projection, monkeypatch):
         fig.canvas.draw()
         np.testing.assert_array_equal(_pixel(ax, (.65, 0, .65*front)), [255,0,0] if front > 0 else [0,0,255])
         np.testing.assert_array_equal(_pixel(ax, (-.65, 0, .65*front)), [0,0,255] if front > 0 else [255,0,0])
+
+
+def test_tight_export_includes_projected_axis_labels():
+    fig, ax = _figure()
+    m.ax3D_setting(ax)
+    ax.set(xlabel="Distance", ylabel="Time")
+    label = ax.set_zlabel("Amplitude", labelpad=24)
+    for azimuth in (-127.5, -55):
+        ax.view_init(elev=30, azim=azimuth)
+        fig.canvas.draw()
+        renderer = fig.canvas.get_renderer()
+        bounds = fig.get_tightbbox(renderer).transformed(fig.dpi_scale_trans)
+        for axis in (ax.xaxis, ax.yaxis, ax.zaxis):
+            extent = axis.label.get_window_extent(renderer)
+            assert bounds.padded(1e-6).contains(*extent.min)
+            assert bounds.padded(1e-6).contains(*extent.max)
+    label.set_visible(False)
+    assert ax.get_tightbbox(renderer).width < bounds.width
 
 
 def test_native_drag_colorbar_layout_and_export(tmp_path):

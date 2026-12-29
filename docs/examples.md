@@ -31,7 +31,7 @@ The mesh example uses the repository's `data/cheese.npz` by default. Pass `--dat
 
 ## Export and cleanup
 
-Use `fig.savefig("figure.png", dpi=180)` as in a regular Matplotlib figure. SVG and PDF keep Matplotlib axes, text, and colorbars in their regular output format and embed a raster image for the VTK geometry.
+Use `fig.savefig("figure.png", dpi=180)` as in a regular Matplotlib figure. The default tight crop from [`plot_rc()`](scene.md#plot_rc) includes the projected X, Y and Z labels on `vtk3d` axes. Use `plot_rc(save_bbox="standard")` to keep the canvas dimensions. SVG and PDF embed a raster image for VTK geometry and keep the axes and colorbars in vector form. Bold titles containing MathText export as paths.
 
 The examples use the Agg Matplotlib backend for automated image generation. VTK also needs a working OpenGL context. On a headless host, use a VTK build with a supported off-screen backend such as EGL or OSMesa. Use `ax.remove()` when disposing of a VTK axes in a long-running render loop and close the figure when finished.
 

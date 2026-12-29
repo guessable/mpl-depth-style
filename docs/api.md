@@ -14,17 +14,16 @@ For styling and updates to existing plots, see [Styles and plot handles](scene.m
 
 ## Run the examples
 
-The plot examples use the following setup. Start each example in a fresh figure. The gallery scripts use `plot_rc()` before creating figures and `ax3D_setting()` to style their 3D axes. [Gallery](plot_catalog.md) · [Plot styles](scene.md#plot_rc)
+Start each example with a fresh figure. Omit [`plot_rc()`](scene.md#plot_rc) and [`ax3D_setting()`](scene.md#ax3d_setting) to use the active Matplotlib style and camera.
 
 ```python
 import matplotlib.pyplot as plt
 import numpy as np
 import mpl_depth_style
 
-fig, ax = plt.subplots(subplot_kw={"projection": "vtk3d"})
-t = np.linspace(-2, 2, 61)
-x, y = np.meshgrid(t, t)
-z = np.exp(x * np.sin(y))
+mpl_depth_style.plot_rc()
+fig, ax = plt.subplots(figsize=(4.25, 3.55), layout="constrained",
+                       subplot_kw={"projection": "vtk3d"})
 ```
 
 For the triangle mesh example, use `from pathlib import Path` and set `data_dir = Path("data")` from the repository root. The [example datasets](../data/README.md) are in that directory.
@@ -105,9 +104,13 @@ Draw a regular height grid. A cell is skipped if any of its vertices have nonfin
 **Examples**
 
 ```python
-surface = ax.plot_surface(t, t, z, cmap="viridis", vmin=0, vmax=8)
+t = np.linspace(-2, 2, 61)
+x, y = np.meshgrid(t, t)
+z = np.exp(x * np.sin(y))
+surface = ax.plot_surface(t, t, z, cmap=plt.get_cmap(), vmin=0, vmax=8)
 fig.colorbar(surface, ax=ax)
 surface.set_heights(z + .2)
+mpl_depth_style.ax3D_setting(ax)
 ```
 
 <img src="gallery/reference/plot_surface.png" width="460" alt="Exponential surface colored by its height, with a scalar colorbar">
@@ -188,8 +191,7 @@ with np.load(data_dir / "cheese.npz", allow_pickle=False) as data:
     faces = data["elements"]
 u = x * np.sin(z) + y * np.sin(x**2)
 surface = ax.plot_trisurf(x, y, z, triangles=faces, values=u[faces].mean(axis=1),
-                          association="cell", cmap="viridis", vmin=u.min(), vmax=u.max(),
-                          shade=False)
+                          association="cell", cmap=plt.get_cmap(), vmin=u.min(), vmax=u.max())
 ax.set_title(f"cheese · {len(faces):,} triangles")
 ax.set(xlabel="x", ylabel="y", zlabel="z")
 mpl_depth_style.ax3D_setting(ax)
@@ -323,8 +325,9 @@ Draw one or more polylines and optional markers. Compatible coordinate arrays br
 ```python
 theta = np.linspace(0, 4*np.pi, 140)
 line, = ax.plot(np.cos(theta), np.sin(theta), np.linspace(-1, 1, len(theta)),
-                color="tab:blue", linewidth=2, label="helix")
-ax.legend()
+                linewidth=2, label="helix")
+mpl_depth_style.ax3D_setting(ax)
+ax.legend(loc="upper left")
 ```
 
 <img src="gallery/reference/plot.png" width="460" alt="A blue three-dimensional helix with a legend">
@@ -394,7 +397,8 @@ Draw points with scalar colors, direct colors, or a uniform color. Rows with non
 ```python
 theta = np.linspace(0, 4*np.pi, 56)
 heights = np.linspace(-1, 1, len(theta))
-points = ax.scatter(np.cos(theta), np.sin(theta), heights, s=24, c=heights, cmap="viridis")
+points = ax.scatter(np.cos(theta), np.sin(theta), heights, s=24, c=heights)
+mpl_depth_style.ax3D_setting(ax)
 fig.colorbar(points, ax=ax)
 ```
 
